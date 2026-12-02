@@ -361,4 +361,56 @@ public class UriComponentsBuilderTests {
 		assertThat(components.getFragment(), is(nullValue()));
 		assertThat(components.toString(), equalTo("/example"));
 	}
+
+	@Test(expected = IllegalArgumentException.class)  // CVE-2024-22243, CVE-2024-22259, CVE-2024-22262
+	public void fromHttpUrlInvalidIPv6MissingClosingBracket() {
+		UriComponentsBuilder.fromHttpUrl("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource");
+	}
+
+	@Test(expected = IllegalArgumentException.class)  // CVE-2024-22243, CVE-2024-22259, CVE-2024-22262
+	public void fromUriStringInvalidIPv6MissingClosingBracket() {
+		UriComponentsBuilder.fromUriString("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource").build();
+	}
+
+	@Test  // CVE-2024-22243, CVE-2024-22259, CVE-2024-22262
+	public void fromUriStringDoesNotSplitOnAtInUserInfo() {
+		// Multiple @ should still parse correctly - the last @ delimits userinfo from host
+		UriComponents result = UriComponentsBuilder
+				.fromUriString("http://user%40name@example.com/resource").build();
+		assertEquals("example.com", result.getHost());
+	}
+
+	@Test  // CVE-2024-22243, CVE-2024-22259, CVE-2024-22262
+	public void fromHttpUrlDoesNotSplitOnAtInUserInfo() {
+		// Multiple @ should still parse correctly
+		UriComponents result = UriComponentsBuilder
+				.fromHttpUrl("http://user%40name@example.com/resource").build();
+		assertEquals("example.com", result.getHost());
+	}
+
+	@Test(expected = IllegalArgumentException.class)  // CVE-2024-22243, CVE-2024-22259, CVE-2024-22262
+	public void fromUriStringHttpSchemeWithoutHost() {
+		UriComponentsBuilder.fromUriString("http://:8080/resource").build();
+	}
+
+	@Test(expected = IllegalArgumentException.class)  // CVE-2024-22243, CVE-2024-22259, CVE-2024-22262
+	public void fromHttpUrlHttpSchemeWithoutHost() {
+		UriComponentsBuilder.fromHttpUrl("http://:8080/resource");
+	}
+
+	@Test  // CVE-2024-22262
+	public void fromUriStringBackslashInUserInfoNotShiftedToHost() {
+		// A backslash must not be accepted in user-info/host; the parsed host must not
+		// shift to the authority after the backslash (open-redirect / SSRF bypass).
+		UriComponents result = UriComponentsBuilder
+				.fromUriString("http://a.example.com\\@b.attacker.com/resource").build();
+		assertEquals("a.example.com", result.getHost());
+	}
+
+	@Test  // CVE-2024-22262
+	public void fromHttpUrlBackslashInUserInfoNotShiftedToHost() {
+		UriComponents result = UriComponentsBuilder
+				.fromHttpUrl("http://a.example.com\\@b.attacker.com/resource").build();
+		assertEquals("a.example.com", result.getHost());
+	}
 }
